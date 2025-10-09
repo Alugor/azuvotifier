@@ -125,14 +125,13 @@ public class VotifierServerBootstrap {
             }
         }
 
-        eventLoopGroup.shutdownGracefully();
-        bossLoopGroup.shutdownGracefully();
-
+        // Shutdown gracefully with 0 quiet period to terminate immediately
+        // and wait synchronously to prevent classloader issues during plugin unload
         try {
-            bossLoopGroup.awaitTermination(Long.MAX_VALUE, TimeUnit.MILLISECONDS);
-            eventLoopGroup.awaitTermination(Long.MAX_VALUE, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            bossLoopGroup.shutdownGracefully(0, 15, TimeUnit.SECONDS).syncUninterruptibly();
+            eventLoopGroup.shutdownGracefully(0, 15, TimeUnit.SECONDS).syncUninterruptibly();
+        } catch (Exception e) {
+            plugin.getPluginLogger().error("Unable to shutdown event loop groups", e);
         }
     }
 }

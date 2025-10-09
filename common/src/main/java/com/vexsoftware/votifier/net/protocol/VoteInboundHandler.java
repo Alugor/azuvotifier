@@ -10,6 +10,8 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 
+import java.io.IOException;
+import java.net.SocketException;
 import java.util.concurrent.atomic.AtomicLong;
 
 @ChannelHandler.Sharable
@@ -48,8 +50,8 @@ public class VoteInboundHandler extends SimpleChannelInboundHandler<Vote> {
         String remoteAddr = ctx.channel().remoteAddress().toString();
         boolean hasCompletedVote = session.hasCompletedVote();
 
-        // Handle connection reset gracefully without sending error response
-        if (isConnectionReset(cause)) {
+        // Handle connection reset and timeout gracefully without sending error response
+        if (isConnectionReset(cause) || isConnectionTimeout(cause)) {
             ctx.close();
             if (!willThrottleErrorLogging()) {
                 handler.onConnectionReset(remoteAddr, hasCompletedVote);
@@ -73,8 +75,13 @@ public class VoteInboundHandler extends SimpleChannelInboundHandler<Vote> {
     }
 
     private boolean isConnectionReset(Throwable cause) {
-        return cause instanceof java.net.SocketException &&
+        return cause instanceof SocketException &&
                "Connection reset".equals(cause.getMessage());
+    }
+
+    private boolean isConnectionTimeout(Throwable cause) {
+        return cause instanceof IOException &&
+               "Connection timed out".equals(cause.getMessage());
     }
 
     private boolean willThrottleErrorLogging() {
